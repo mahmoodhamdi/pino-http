@@ -233,3 +233,7 @@ pinoHttp({
   logger: customLogger,
   customLogLevel: () => 'bark'
 })
+
+// express error middleware
+const httpLogger = pinoHttp()
+const expressMw: (err: Error, req: IncomingMessage, res: ServerResponse, next?: () => void) => void = httpLogger.express

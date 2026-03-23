@@ -1583,3 +1583,39 @@ test('quiet request and response logging', async function (t) {
 
   await plan
 })
+
+test('express error middleware captures error on res.err', async function (t) {
+  const plan = tspl(t, { plan: 2 })
+  const dest = split(JSON.parse)
+  const logger = pinoHttp({ logger: pino(dest) })
+
+  const server = http.createServer((req, res) => {
+    // Simulate Express error-handling: first the normal middleware runs,
+    // then the error middleware runs with the error.
+    logger(req, res)
+    const error = new Error('kaboom')
+    logger.express(error, req, res, () => {
+      res.statusCode = 500
+      res.end('error')
+    })
+  })
+  server.unref()
+  server.listen(0, () => {
+    http.get(server.address(), () => { server.close() })
+  })
+
+  for await (const line of dest) {
+    if (line.err) {
+      plan.equal(line.err.message, 'kaboom')
+      plan.equal(line.msg, DEFAULT_REQUEST_ERROR_MSG)
+      break
+    }
+  }
+
+  await plan
+})
+
+test('express property is a function', async function (t) {
+  const logger = pinoHttp()
+  assert.strictEqual(typeof logger.express, 'function')
+})
